@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#111114">
+<title>Snapdragon Sauna</title>
+<style>
+:root{color-scheme:dark;--bg:#111114;--panel:#1d1d23;--orange:#ff7138;--muted:#a8a8b3}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#35201a 0,#111114 55%);color:#fff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding:24px 18px}
+main{max-width:520px;margin:auto}.tag{color:#ff9b72;font-size:12px;letter-spacing:.18em;font-weight:800}
+h1{font-size:34px;margin:8px 0 4px}p{color:var(--muted);line-height:1.45}
+.panel{background:#1d1d23;border:1px solid #34343c;border-radius:20px;padding:18px;margin:16px 0}
+.status{display:flex;justify-content:space-between;align-items:center}.dot{width:9px;height:9px;border-radius:50%;background:#777;display:inline-block;margin-right:8px}
+.big{font-size:44px;font-weight:800;letter-spacing:-2px;margin:10px 0 0}.sub{color:var(--muted);font-size:13px}
+button{border:0;border-radius:16px;padding:17px 20px;font-size:17px;font-weight:800;width:100%;background:var(--orange);color:#210d05;margin-top:12px}
+button:disabled{opacity:.45}button.stop{background:#eee;color:#171717}
+input{width:100%;accent-color:var(--orange);margin:16px 0}
+.row{display:flex;justify-content:space-between;gap:12px}.note{font-size:13px;background:#30251f;padding:14px;border-radius:14px;color:#ffd2bf}
+small{color:var(--muted)}footer{font-size:12px;color:#85858f;margin:20px 2px}
+</style>
+</head>
+<body>
+<main>
+ <div class="tag">UNOFFICIAL ANDROID BROWSER EXPERIMENT</div>
+ <h1>Snapdragon Sauna 🔥</h1>
+ <p>A tiny, deliberately limited CPU-load experiment for your Realme GT Neo 3T.</p>
+ <section class="panel">
+  <div class="status"><div><span class="dot" id="dot"></span><b id="state">Idle</b></div><small id="clock">00:00</small></div>
+  <div class="big" id="loadText">0%</div><div class="sub">Requested workload intensity · not a temperature reading</div>
+  <button id="start">START 30-SECOND SESSION</button>
+  <button class="stop" id="stop" disabled>STOP NOW</button>
+ </section>
+ <section class="panel">
+  <div class="row"><b>Workload intensity</b><b id="level">10%</b></div>
+  <input id="slider" type="range" min="5" max="25" step="5" value="10">
+  <div class="row"><small>Gentle</small><small>Limited maximum</small></div>
+  <p class="sub">This controls how much time the page spends doing a small calculation loop. It does not control CPU frequency or guarantee a particular temperature.</p>
+ </section>
+ <section class="panel">
+  <b>Device information</b>
+  <p id="battery">Battery status: checking…</p>
+  <p id="thermal">Battery temperature: unavailable to ordinary webpages.</p>
+  <p class="sub">Android browsers generally do not expose battery or SoC temperature to websites. Stop if the phone feels uncomfortably hot, becomes sluggish, or shows an Android temperature warning.</p>
+ </section>
+ <div class="note"><b>Safety limits</b><br>30 seconds per session · 25% maximum requested duty cycle · no charging during use. This is an experiment, not a dependable hand warmer.</div>
+ <footer>Keep the page visible. Background tabs may be paused by Android. The browser cannot automatically detect thermal throttling or battery temperature.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let running=false, endAt=0, timer=null, raf=null, work=0, last=0;
+const slider=$('slider');
+slider.addEventListener('input',()=>{$('level').textContent=slider.value+'%';});
+if(navigator.getBattery){
+ navigator.getBattery().then(b=>{
+  const update=()=>{$('battery').textContent=`Battery: ${Math.round(b.level*100)}% · ${b.charging?'charging':'not charging'}`;};
+  update();b.addEventListener('levelchange',update);b.addEventListener('chargingchange',update);
+ }).catch(()=>{$('battery').textContent='Battery status unavailable in this browser.';});
+}else $('battery').textContent='Battery status API not supported by this browser.';
+function spin(){
+ if(!running)return;
+ const now=performance.now();
+ if(now>=endAt){stop();return;}
+ const duty=Number(slider.value)/100;
+ const slice=10;
+ const busyMs=slice*duty;
+ const until=performance.now()+busyMs;
+ while(performance.now()<until){
+  work=(work*1.000001+Math.sqrt((work%997)+1))%1000003;
+ }
+ $('loadText').textContent=slider.value+'%';
+ $('clock').textContent='00:'+String(Math.ceil((endAt-now)/1000)).padStart(2,'0');
+ raf=setTimeout(spin,Math.max(1,slice-busyMs));
+}
+function start(){
+ if(running)return;
+ running=true;endAt=performance.now()+30000;
+ $('state').textContent='Running — keep an eye on your phone';
+ $('dot').style.background='#ff7138';$('start').disabled=true;$('stop').disabled=false;spin();
+}
+function stop(){
+ running=false;clearTimeout(raf);clearInterval(timer);
+ $('state').textContent='Idle';$('dot').style.background='#777';
+ $('clock').textContent='00:00';$('loadText').textContent='0%';
+ $('start').disabled=false;$('stop').disabled=true;
+}
+$('start').addEventListener('click',start);$('stop').addEventListener('click',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop();});
+</script>
+</body></html>
